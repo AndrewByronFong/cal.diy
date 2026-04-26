@@ -113,6 +113,7 @@ const handleSeats = async (
       uid: resultBooking?.uid || uid,
       bookingId: seatedBooking?.id,
       attendeeSeatId: resultBooking?.seatReferenceUid,
+      seatHoldStatus: resultBooking?.seatHoldStatus,
       rescheduleUid,
       rescheduleStartTime: originalRescheduledBooking?.startTime
         ? dayjs(originalRescheduledBooking?.startTime).utc().format()

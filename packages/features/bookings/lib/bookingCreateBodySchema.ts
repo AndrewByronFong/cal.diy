@@ -5,6 +5,14 @@ import { timeZoneSchema } from "@calcom/lib/dayjs/timeZone.schema";
 
 import { CreationSource } from "@calcom/prisma/enums";
 
+export const seatPaymentPolicySchema = z
+  .object({
+    mode: z.enum(["none", "card_hold", "charge_on_cancel"]),
+    noShowFeeCents: z.number().int().nonnegative().optional(),
+    currency: z.string().optional(),
+  })
+  .optional();
+
 export const bookingCreateBodySchema = z.object({
   end: z.string().optional(),
   eventTypeId: z.number(),
@@ -21,6 +29,7 @@ export const bookingCreateBodySchema = z.object({
   hasHashedBookingLink: z.boolean().optional(),
   hashedLink: z.string().nullish(),
   seatReferenceUid: z.string().optional(),
+  seatPaymentPolicy: seatPaymentPolicySchema,
   orgSlug: z.string().optional(),
   teamMemberEmail: z.string().nullish(),
   crmOwnerRecordType: z.string().nullish(),
