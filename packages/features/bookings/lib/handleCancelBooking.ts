@@ -407,6 +407,7 @@ async function handler(input: CancelBookingInput, dependencies?: Dependencies) {
           booking: bookingToDelete,
           payments: bookingToDelete.payment,
           cancelledByUserId: userId,
+          seatReferenceUid,
         });
       } catch (error) {
         log.error(`Error processing no-show fee for booking ${bookingToDelete.uid}:`, error);
