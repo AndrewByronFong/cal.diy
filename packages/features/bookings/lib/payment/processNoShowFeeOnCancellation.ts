@@ -11,10 +11,12 @@ export const processNoShowFeeOnCancellation = async ({
   booking,
   payments,
   cancelledByUserId,
+  seatReferenceUid,
 }: {
   booking: Parameters<typeof handleNoShowFee>[0]["booking"];
   payments: Payment[];
   cancelledByUserId?: number;
+  seatReferenceUid?: string;
 }) => {
   const log = logger.getSubLogger({ prefix: ["processNoShowFeeOnCancellation"] });
 
@@ -45,13 +47,21 @@ export const processNoShowFeeOnCancellation = async ({
     }
   }
 
-  const paymentToCharge = payments.find(
-    (payment) => payment.paymentOption === "HOLD" && payment.success === false
-  );
+  const heldPayments = payments.filter((payment) => payment.paymentOption === "HOLD" && payment.success === false);
+  const paymentToCharge =
+    (seatReferenceUid
+      ? heldPayments.find((payment) => {
+          const externalId = "externalId" in payment ? String(payment.externalId || "") : "";
+          return externalId.includes(seatReferenceUid);
+        })
+      : null) ?? heldPayments[0];
 
   if (!paymentToCharge) {
     log.info(`No payment found to charge for booking ${booking.uid}`);
     return;
+  }
+  if (seatReferenceUid) {
+    log.info(`Charging no-show fee for seat ${seatReferenceUid} on booking ${booking.uid}`);
   }
 
   // Parse the event type metadata

@@ -1,5 +1,15 @@
-import type { EventPayloadType, EventTypeInfo } from "@calcom/features/webhooks/lib/sendPayload";
+import type { EventPayloadType, EventTypeInfo, SeatHoldStatus } from "@calcom/features/webhooks/lib/sendPayload";
 import type { CalendarEvent } from "@calcom/types/Calendar";
+
+function deriveSeatHoldStatus(
+  payments: { paymentOption?: string | null; success?: boolean | null }[] = []
+): SeatHoldStatus {
+  const holdPayments = payments.filter((payment) => payment.paymentOption === "HOLD");
+  if (!holdPayments.length) return "not_required";
+  if (holdPayments.some((payment) => payment.success === true)) return "authorized";
+  if (holdPayments.some((payment) => payment.success === false)) return "pending";
+  return "failed";
+}
 
 export const getWebhookPayloadForBooking = ({
   booking,
@@ -18,6 +28,7 @@ export const getWebhookPayloadForBooking = ({
     id: number;
     eventTypeId: number | null;
     userId: number | null;
+    payment?: { paymentOption?: string | null; success?: boolean | null }[];
   };
   evt: CalendarEvent;
 }) => {
@@ -34,6 +45,7 @@ export const getWebhookPayloadForBooking = ({
     ...evt,
     ...eventTypeInfo,
     bookingId: booking.id,
+    seatHoldStatus: deriveSeatHoldStatus(booking.payment),
   };
 
   return payload;
