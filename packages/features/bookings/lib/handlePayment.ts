@@ -2,6 +2,7 @@ import { PaymentServiceMap } from "@calcom/app-store/payment.services.generated"
 import type { EventTypeAppsList } from "@calcom/app-store/utils";
 import { eventTypeMetaDataSchemaWithTypedApps } from "@calcom/app-store/zod-utils";
 import type { Fields } from "@calcom/features/bookings/lib/getBookingFields";
+import type { SeatPaymentPolicy } from "@calcom/features/bookings/lib/handleSeats/types";
 import { fieldTypesConfigMap } from "@calcom/features/form-builder/fieldTypes";
 import { convertToSmallestCurrencyUnit } from "@calcom/lib/currencyConversions";
 import type { AppCategories, Prisma, EventType, PaymentOption } from "@calcom/prisma/client";
@@ -24,6 +25,7 @@ const handlePayment = async ({
   isDryRun = false,
   bookingFields,
   locale = "en",
+  seatPaymentPolicy,
 }: {
   evt: CalendarEvent;
   selectedEventType: Pick<EventType, "metadata" | "title">;
@@ -48,6 +50,7 @@ const handlePayment = async ({
   isDryRun?: boolean;
   bookingFields?: Fields;
   locale?: string;
+  seatPaymentPolicy?: SeatPaymentPolicy;
 }) => {
   if (isDryRun) return null;
   const key = paymentAppCredentials?.app?.dirName;
@@ -77,6 +80,9 @@ const handlePayment = async ({
   const currency = paymentCurrency || "USD";
 
   let totalAmount = appData?.price || 0;
+  if (seatPaymentPolicy?.mode === "card_hold" && seatPaymentPolicy.noShowFeeCents && totalAmount === 0) {
+    totalAmount = seatPaymentPolicy.noShowFeeCents;
+  }
 
   if ((bookingFields || [])?.length > 0) {
     let addonsPrice = 0;
@@ -167,11 +173,14 @@ const handlePayment = async ({
   };
 
   let paymentData;
-  if (paymentOption === "HOLD") {
+  const shouldCollectCardForSeat = seatPaymentPolicy?.mode === "card_hold";
+  const collectionPaymentOption = (shouldCollectCardForSeat ? "HOLD" : paymentOption) as PaymentOption;
+
+  if (paymentOption === "HOLD" || shouldCollectCardForSeat) {
     paymentData = await paymentInstance.collectCard(
       paymentPriceAndCurrency,
       booking.id,
-      paymentOption,
+      collectionPaymentOption,
       bookerEmail,
       bookerPhoneNumber
     );
