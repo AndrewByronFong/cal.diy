@@ -12,7 +12,13 @@ import { cloneDeep } from "lodash";
 import { uuid } from "short-uuid";
 import { findBookingQuery } from "../../handleNewBooking/findBookingQuery";
 import type { IEventTypePaymentCredentialType } from "../../handleNewBooking/types";
-import type { HandleSeatsResultBooking, NewSeatedBookingObject, SeatedBooking } from "../types";
+import type {
+  HandleSeatsResultBooking,
+  NewSeatedBookingObject,
+  SeatHoldStatus,
+  SeatPaymentPolicy,
+  SeatedBooking,
+} from "../types";
 
 export type AddSeatInput = {
   bookingUid: string;
@@ -31,7 +37,37 @@ export type AddSeatInput = {
     responses?: Prisma.InputJsonValue | null;
   };
   metadata?: Record<string, string>;
+  seatPaymentPolicy?: SeatPaymentPolicy;
 };
+
+function getSeatHoldStatus(policy?: SeatPaymentPolicy): SeatHoldStatus {
+  return policy?.mode === "card_hold" || policy?.mode === "charge_on_cancel" ? "pending" : "not_required";
+}
+
+function getSeatMetadata(input: AddSeatInput) {
+  const seatHoldStatus = getSeatHoldStatus(input.seatPaymentPolicy);
+  if (seatHoldStatus === "not_required") return input.metadata;
+
+  return {
+    ...input.metadata,
+    seatHoldStatus,
+    seatPaymentPolicy: input.seatPaymentPolicy?.mode || "card_hold",
+    noShowFeeCents: String(input.seatPaymentPolicy?.noShowFeeCents ?? 0),
+  };
+}
+
+function deriveSeatPaymentPolicy(paymentAppData: NewSeatedBookingObject["paymentAppData"]): SeatPaymentPolicy {
+  if (paymentAppData.paymentOption !== "HOLD" || !paymentAppData.price) {
+    return { mode: "none" };
+  }
+
+  return {
+    mode: "card_hold",
+    noShowFeeCents: paymentAppData.price,
+    currency: paymentAppData.currency,
+    reason: "seated_event",
+  };
+}
 
 /**
  * Atomically adds a seat to a booking with race condition protection.
@@ -93,7 +129,7 @@ export async function addSeatToBooking(input: AddSeatInput, prismaClient: Prisma
                   description: input.seatData.description,
                   responses: input.seatData.responses,
                 },
-                metadata: input.metadata,
+                metadata: getSeatMetadata(input),
                 booking: {
                   connect: { id: input.bookingId },
                 },
@@ -155,6 +191,7 @@ const createNewSeat = async (
   }
 
   const inviteeToAdd = invitee[0];
+  const seatPaymentPolicy = deriveSeatPaymentPolicy(paymentAppData);
 
   // Use addSeatToBooking which handles the race condition protection via transaction
   const newBookingSeat = await addSeatToBooking({
@@ -174,6 +211,7 @@ const createNewSeat = async (
       responses,
     },
     metadata,
+    seatPaymentPolicy,
   });
 
   const attendeeUniqueId = newBookingSeat?.referenceUid ?? "";
@@ -275,6 +313,7 @@ const createNewSeat = async (
       bookerName: fullName,
       bookerEmail,
       bookerPhoneNumber,
+      seatPaymentPolicy,
     });
 
     resultBooking = { ...foundBooking };
@@ -286,6 +325,7 @@ const createNewSeat = async (
   }
 
   resultBooking.seatReferenceUid = evt.attendeeSeatId;
+  resultBooking.seatHoldStatus = getSeatHoldStatus(seatPaymentPolicy);
 
   return resultBooking;
 };
