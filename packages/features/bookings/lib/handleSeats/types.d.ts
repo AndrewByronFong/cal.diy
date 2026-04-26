@@ -10,6 +10,15 @@ import type { NewBookingEventType } from "../handleNewBooking/getEventTypesFromD
 import type { OriginalRescheduledBooking } from "../handleNewBooking/originalRescheduledBookingUtils";
 
 export type BookingSeat = Prisma.BookingSeatGetPayload<{ include: { booking: true; attendee: true } }> | null;
+export type SeatHoldStatus = "not_required" | "pending" | "authorized" | "failed";
+
+export type SeatPaymentPolicy = {
+  mode: "none" | "card_hold" | "charge_on_cancel";
+  noShowFeeCents?: number;
+  currency?: string;
+  reason?: "seated_event";
+};
+
 export type Invitee = {
   email: string;
   name: string;
@@ -84,6 +93,7 @@ export type HandleSeatsResultBooking =
     paymentUid?: string;
     message?: string;
     paymentId?: number;
+    seatHoldStatus?: SeatHoldStatus;
   })
   | null;
 
