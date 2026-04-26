@@ -21,6 +21,8 @@ export type EventTypeInfo = {
   length?: number | null;
 };
 
+export type SeatHoldStatus = "not_required" | "pending" | "authorized" | "failed";
+
 export type UTCOffset = {
   utcOffset?: number | null;
 };
@@ -84,6 +86,7 @@ export type EventPayloadType = Omit<CalendarEvent, "assignmentReason"> &
     uid?: string | null;
     metadata?: { [key: string]: string | number | boolean | null };
     bookingId?: number;
+    seatHoldStatus?: SeatHoldStatus;
     status?: string;
     smsReminderNumber?: string;
     rescheduleId?: number;
